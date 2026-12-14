@@ -344,6 +344,38 @@ body::after{
 .r-rec-box{background:linear-gradient(135deg,#f0faf5,#e8f7ee);border-radius:12px;padding:16px;margin-top:14px;border:1px solid rgba(61,158,110,.15);}
 .analyzing-card{background:#fff;border-radius:18px;padding:44px 24px;text-align:center;box-shadow:var(--shl);margin-top:22px;animation:fadeUp .5s cubic-bezier(.22,.68,0,1.2);}
 .analyzing-emoji{font-size:3.2rem;margin-bottom:16px;animation:pulse 1.5s ease infinite;display:block;}
+.live-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:rgba(26,122,69,.12);color:#1a7a45;border:1px solid rgba(26,122,69,.28);}
+.live-pill.busy{background:rgba(240,165,0,.15);color:#b86b00;border-color:rgba(240,165,0,.4);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#1a7a45;animation:pulse 1.2s ease infinite;}
+.live-pill.busy .live-dot{background:#e07b00;}
+.btn-live{background:#fff;color:var(--gd);border:1.5px solid rgba(61,158,110,.45);}
+.btn-live.active{background:linear-gradient(135deg,#c0392b,#e74c3c);color:#fff;border-color:#c0392b;box-shadow:0 4px 14px rgba(192,57,43,.35);}
+.live-hud{position:absolute;top:12px;left:12px;right:12px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none;}
+.live-hud-tag{background:rgba(10,26,18,.82);backdrop-filter:blur(6px);color:#fff;padding:6px 12px;border-radius:999px;font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.15);}
+.r-crop-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid rgba(0,0,0,.07);}
+.r-crop-name{font-family:'Playfair Display',serif;font-size:1.35rem;color:var(--gd);font-weight:700;}
+.r-crop-sub{font-size:.8rem;color:var(--soft);margin-top:2px;}
+.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:18px;}
+.score-box{background:#fafaf7;border-radius:14px;padding:14px 16px;border:1px solid rgba(0,0,0,.06);}
+.score-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:8px;}
+.score-lbl{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--soft);}
+.score-val{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:700;}
+.score-val.good{color:#1a7a45;}
+.score-val.bad{color:#c0392b;}
+.score-val.warn{color:#d97706;}
+.score-track{height:10px;border-radius:999px;background:#e8ebe9;overflow:hidden;margin-bottom:8px;}
+.score-fill{height:100%;border-radius:999px;transition:width .6s cubic-bezier(.22,.68,0,1.2);}
+.score-fill.good{background:linear-gradient(90deg,#2ecc71,#1a7a45);}
+.score-fill.bad{background:linear-gradient(90deg,#f39c12,#e74c3c,#c0392b);}
+.score-desc{font-size:.8rem;color:var(--soft);line-height:1.45;}
+.r-cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0;}
+.r-detail-card{background:#fafdf9;border-radius:14px;padding:16px;border:1px solid rgba(61,158,110,.2);}
+.r-detail-card.harvest{background:linear-gradient(135deg,#fffbf0,#fff5db);border-color:rgba(240,165,0,.3);}
+.r-detail-card.preserve{background:linear-gradient(135deg,#f0f9ff,#e6f4fd);border-color:rgba(52,152,219,.25);}
+.r-detail-title{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--gd);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.r-detail-main{font-weight:700;color:var(--text);font-size:.92rem;margin-bottom:6px;line-height:1.45;}
+.r-detail-text{font-size:.83rem;color:var(--soft);line-height:1.55;}
+.r-meta-chip{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:.73rem;font-weight:700;background:rgba(15,45,28,.08);color:var(--gd);}
 
 /* ── Scheduler styles ── */
 .sched-section{max-width:860px;margin:0 auto;padding:0 16px 56px;}
@@ -478,14 +510,21 @@ const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function getSeason(m){return SEASONS.find(s=>s.months.includes(m))||SEASONS[3];}
 
 // ── STATE ──────────────────────────────────────────────
+var DEFAULT_SCANNER_API_KEY='AQ.Ab8RN6LstVPoEsXvSC_Msh_-ZHY4zWGNHnVBwABXYeSGCAkNTw';
+window.AGRIC_API_KEY=DEFAULT_SCANNER_API_KEY;
+try{var _sk=sessionStorage.getItem('agric_api_key');if(_sk)window.AGRIC_API_KEY=_sk;}catch(e){}
+
+var SCAN_MAX_WAIT_SECONDS=30;
 var state={
   page:'home',crop:null,tab:'steps',
   now:new Date(),loc:null,
   calMonth:new Date(),
-  camOn:false,scanning:false,result:null,capturedImg:null,
+  camOn:false,scanning:false,liveMode:false,result:null,capturedImg:null,
+  lastB64:null,scanStartTime:null,lastScanTime:null,lastScanDuration:null,scanCount:0,editingKey:false,
   installEvt:null,installBanner:true,
 };
 var streamRef=null;
+var liveTimer=null;
 var videoEl=document.createElement('video');
 videoEl.autoplay=true;videoEl.playsInline=true;videoEl.muted=true;
 videoEl.style.cssText='width:100%;max-height:360px;object-fit:cover;display:block;';
@@ -506,6 +545,21 @@ setInterval(function(){
   el=document.getElementById('clock-date');if(el)el.textContent=dateStr;
   el=document.getElementById('sched-time');if(el)el.textContent=fullTime;
   el=document.getElementById('sched-date');if(el)el.textContent=fullDate;
+  if(state.scanning && state.scanStartTime){
+    var elapsed=Math.min(SCAN_MAX_WAIT_SECONDS, Math.max(0, Math.floor((n.getTime()-state.scanStartTime.getTime())/1000)));
+    var rem=Math.max(0, SCAN_MAX_WAIT_SECONDS-elapsed);
+    var tEl=document.getElementById('scan-timer-text');
+    if(tEl) tEl.textContent='Elapsed: '+elapsed+'s · Max wait: '+SCAN_MAX_WAIT_SECONDS+'s ('+rem+'s remaining)';
+    var bEl=document.getElementById('scan-timer-bar');
+    if(bEl) bEl.style.width=Math.min(100, Math.max(6, Math.round((elapsed/SCAN_MAX_WAIT_SECONDS)*100)))+'%';
+  }
+  if(state.lastScanTime){
+    var ageEl=document.getElementById('scan-age');
+    if(ageEl){
+      var secs=Math.max(0,Math.floor((n.getTime()-state.lastScanTime.getTime())/1000));
+      ageEl.textContent=secs<5?'just now':(secs<60?(secs+'s ago'):(Math.floor(secs/60)+'m '+(secs%60)+'s ago'));
+    }
+  }
 },1000);
 
 // ── ACTIONS ──────────────────────────────────────────────
@@ -528,97 +582,405 @@ window._loc=function(){
 };
 window._calPrev=function(){state.calMonth=new Date(state.calMonth.getFullYear(),state.calMonth.getMonth()-1);render();};
 window._calNext=function(){state.calMonth=new Date(state.calMonth.getFullYear(),state.calMonth.getMonth()+1);render();};
+
+function clearLiveTimer(){
+  if(liveTimer){clearTimeout(liveTimer);liveTimer=null;}
+}
+function stopCam(){
+  clearLiveTimer();
+  state.liveMode=false;
+  if(streamRef){streamRef.getTracks().forEach(function(t){t.stop();});streamRef=null;}
+}
 window._startCam=async function(){
   try{
     streamRef=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
     videoEl.srcObject=streamRef;
-    state.camOn=true;state.result=null;state.capturedImg=null;
+    state.camOn=true;state.liveMode=false;state.result=null;state.capturedImg=null;
     render();
     setTimeout(function(){var w=document.getElementById('video-wrap');if(w&&!w.contains(videoEl))w.appendChild(videoEl);},60);
-  }catch(err){alert('Camera access denied. Please allow camera permissions and try again.');}
+  }catch(err){alert('Camera access denied or unavailable. You can still tap "Upload / Take Photo" to scan a crop image.');}
 };
 window._stopCam=function(){stopCam();state.camOn=false;render();};
-function stopCam(){if(streamRef){streamRef.getTracks().forEach(function(t){t.stop();});streamRef=null;}}
-window._capture=async function(){
-  canvasEl.width=videoEl.videoWidth||640;
-  canvasEl.height=videoEl.videoHeight||480;
-  canvasEl.getContext('2d').drawImage(videoEl,0,0);
-  var b64=canvasEl.toDataURL('image/jpeg',.8).split(',')[1];
-  state.capturedImg=canvasEl.toDataURL('image/jpeg',.8);
-  stopCam();state.camOn=false;state.scanning=true;state.result=null;
-  render();
+
+function captureSourceToJpeg(src, w, h){
+  var maxDim=768;
+  var tw=w||640, th=h||480;
+  if(tw>maxDim||th>maxDim){
+    var ratio=Math.min(maxDim/tw, maxDim/th);
+    tw=Math.round(tw*ratio);
+    th=Math.round(th*ratio);
+  }
+  canvasEl.width=tw;
+  canvasEl.height=th;
+  canvasEl.getContext('2d').drawImage(src,0,0,tw,th);
+  var dataUrl=canvasEl.toDataURL('image/jpeg',0.75);
+  return {dataUrl:dataUrl, b64:dataUrl.split(',')[1]};
+}
+
+function buildCropPrompt(){
+  var now=new Date();
+  var season=getSeason(now.getMonth()+1);
+  var dateStr=now.toLocaleDateString('en-GH',{day:'numeric',month:'long',year:'numeric'});
+  var locStr=state.loc?(state.loc.lat+'N, '+state.loc.lon+'E (Ghana)'):'Ghana / West Africa';
+  return 'You are an expert Ghanaian & West African agricultural agronomist and post-harvest specialist.\n'+
+    'Current Date: '+dateStr+' | Current Season: '+season.name+' | Location: '+locStr+'.\n'+
+    'Carefully inspect the uploaded/captured crop or plant image and respond ONLY with a valid JSON object (no markdown fences, no extra commentary) using this exact schema:\n'+
+    '{\n'+
+    '  "crop_name": "Identified crop name and local Ghanaian name if known (e.g. Maize / Aburo, Tomato, Cocoa, Cassava, or Unknown if not a crop)",\n'+
+    '  "verdict": "GOOD or FAIR or BAD or UNKNOWN",\n'+
+    '  "status": "HEALTHY or EARLY STRESS or DISEASED or PEST DAMAGE or NUTRIENT DEFICIENCY or SPOILED or UNKNOWN",\n'+
+    '  "good_score": 0,\n'+
+    '  "good_summary": "1 concise sentence explaining how good/healthy the crop is and what looks strong",\n'+
+    '  "bad_score": 0,\n'+
+    '  "bad_summary": "1 concise sentence explaining how bad/damaged/diseased the crop is (or confirm minimal/no damage)",\n'+
+    '  "realtime_condition": "1-2 sentences describing the crop\'s real-time visible condition, vigor, moisture/color, and any immediate threats",\n'+
+    '  "growth_stage": "Current visible growth or maturity stage (e.g. Vegetative, Flowering, Fruiting, Mature / Ready to Harvest, Post-Harvest)",\n'+
+    '  "cropping_readiness": "READY NOW or WAIT or PLANTING WINDOW or TREAT FIRST or NOT APPLICABLE",\n'+
+    '  "when_to_start_cropping": "Specific, practical guidance on when to start cropping/harvesting (or next planting window based on Ghana\'s current season and the crop\'s visible maturity)",\n'+
+    '  "harvest_signs": "Exact visual signs to check before harvesting and best time of day to harvest",\n'+
+    '  "preservation_method": "Practical post-harvest preservation and storage steps suited to Ghana (e.g. drying moisture target, sorting, curing, PICS hermetic bags, cool shade storage)",\n'+
+    '  "shelf_life": "Expected shelf life with proper preservation vs. without preservation",\n'+
+    '  "urgency": "LOW or MEDIUM or HIGH",\n'+
+    '  "observations": ["Visual observation 1", "Visual observation 2", "Visual observation 3"],\n'+
+    '  "recommendations": ["Actionable recommendation 1", "Actionable recommendation 2", "Actionable recommendation 3"]\n'+
+    '}\n'+
+    'Rules:\n'+
+    '- good_score and bad_score must be integers from 0 to 100 that generally complement each other (e.g. 85 good / 15 bad for a healthy crop; 25 good / 75 bad for a severely diseased crop).\n'+
+    '- If the image does not show a plant, crop, fruit, seed, or agricultural produce, set verdict to "UNKNOWN", status to "UNKNOWN", good_score to 0, bad_score to 0, and explain in realtime_condition.\n'+
+    '- Be specific, practical, and tailored to Ghanaian / West African farming conditions.';
+}
+
+async function fetchWithDeadline(url, options, deadlineMs){
+  var remaining=deadlineMs - Date.now();
+  if(remaining<=500) throw new Error('Scan timed out after '+SCAN_MAX_WAIT_SECONDS+' seconds. Please check your connection and retry.');
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort();}, remaining):null;
+  var opts=Object.assign({}, options);
+  if(ctrl) opts.signal=ctrl.signal;
   try{
-    var res=await fetch('https://api.anthropic.com/v1/messages',{
+    return await fetch(url, opts);
+  }catch(e){
+    if(e&&e.name==='AbortError') throw new Error('Scan timed out after '+SCAN_MAX_WAIT_SECONDS+' seconds. Please check your connection and retry.');
+    throw e;
+  }finally{
+    if(timer) clearTimeout(timer);
+  }
+}
+
+async function callCropVisionApi(b64, promptText){
+  var key=(window.AGRIC_API_KEY||window.ANTHROPIC_API_KEY||'').trim();
+  if(!key) throw new Error('API key is missing. Please configure your API key.');
+  var deadlineMs=Date.now() + (SCAN_MAX_WAIT_SECONDS * 1000);
+
+  // Anthropic key fallback
+  if(key.startsWith('sk-ant-')){
+    var aRes=await fetchWithDeadline('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{
         'Content-Type':'application/json',
-        'x-api-key': window.ANTHROPIC_API_KEY || '',
+        'x-api-key':key,
         'anthropic-version':'2023-06-01',
         'anthropic-dangerous-direct-browser-access':'true'
       },
-      body:JSON.stringify({model:'claude-sonnet-4-5-20251001',max_tokens:1000,messages:[{role:'user',content:[
+      body:JSON.stringify({model:'claude-sonnet-4-5-20251001',max_tokens:1024,messages:[{role:'user',content:[
         {type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},
-        {type:'text',text:'You are an expert Ghanaian agricultural consultant. Analyze this crop/plant image.\nRespond EXACTLY in this format:\nSTATUS: [HEALTHY or DISEASED or PEST DAMAGE or NUTRIENT DEFICIENCY or UNKNOWN]\nCONDITION: [1 sentence assessment]\nOBSERVATIONS:\n- [observation 1]\n- [observation 2]\n- [observation 3]\nRECOMMENDATIONS:\n- [recommendation 1]\n- [recommendation 2]\n- [recommendation 3]\nURGENCY: [LOW or MEDIUM or HIGH]\n\nBe practical and specific to West African farming conditions.'}
+        {type:'text',text:promptText}
       ]}]})
-    });
+    }, deadlineMs);
+    if(!aRes.ok){
+      var aErr=await aRes.json().catch(function(){return{};});
+      throw new Error((aErr&&aErr.error&&aErr.error.message)?aErr.error.message:('HTTP '+aRes.status));
+    }
+    var aData=await aRes.json();
+    return (aData.content&&aData.content[0]&&aData.content[0].text)?aData.content[0].text:'';
+  }
+
+  // Google Vertex AI Express Mode (AQ.*) or Google AI Studio / Gemini Developer API (AIza*)
+  var endpoints=[];
+  if(key.startsWith('AQ.')){
+    endpoints=[
+      {url:'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent', useHeader:false, fastThink:true},
+      {url:'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent', useHeader:false, fastThink:false},
+      {url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', useHeader:true, fastThink:true}
+    ];
+  } else {
+    endpoints=[
+      {url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', useHeader:true, fastThink:true},
+      {url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', useHeader:true, fastThink:false}
+    ];
+  }
+  var lastErr=null;
+
+  for(var ei=0;ei<endpoints.length;ei++){
+    var ep=endpoints[ei];
+    var url=ep.useHeader ? ep.url : (ep.url+'?key='+encodeURIComponent(key));
+    var headers={'Content-Type':'application/json'};
+    if(ep.useHeader) headers['x-goog-api-key']=key;
+
+    var genCfg={
+      temperature:0.2,
+      maxOutputTokens:1024,
+      responseMimeType:'application/json'
+    };
+    if(ep.fastThink) genCfg.thinkingConfig={thinkingBudget:0};
+
+    var body={
+      contents:[{
+        role:'user',
+        parts:[
+          {inlineData:{mimeType:'image/jpeg',data:b64}},
+          {text:promptText}
+        ]
+      }],
+      generationConfig:genCfg
+    };
+
+    var res=await fetchWithDeadline(url,{
+      method:'POST',
+      headers:headers,
+      body:JSON.stringify(body)
+    }, deadlineMs);
+
     if(!res.ok){
       var errData=await res.json().catch(function(){return{};});
-      var errMsg=errData&&errData.error&&errData.error.message?errData.error.message:'HTTP '+res.status;
-      if(res.status===401){
-        state.result='STATUS: UNKNOWN\nCONDITION: API key missing or invalid. Please configure a valid Anthropic API key.\nOBSERVATIONS:\n- Authentication failed (HTTP 401)\n- The API key was not accepted\n- Direct browser access requires a valid key\nRECOMMENDATIONS:\n- Set window.ANTHROPIC_API_KEY before using the scanner\n- Obtain a key at console.anthropic.com\n- Consider routing requests through a secure backend\nURGENCY: LOW';
-      } else {
-        state.result='STATUS: UNKNOWN\nCONDITION: API request failed: '+errMsg+'\nOBSERVATIONS:\n- Server returned error '+res.status+'\n- Check internet connection\n- Try again in a moment\nRECOMMENDATIONS:\n- Refresh the page and try again\n- Ensure good lighting and a clear photo\n- Consult your local MOFA extension officer\nURGENCY: LOW';
-      }
-    } else {
-      var data=await res.json();
-      state.result=(data.content&&data.content[0]&&data.content[0].text)?data.content[0].text:'Unable to analyze image. Please try again.';
+      var errMsg=(errData&&errData.error&&errData.error.message)?errData.error.message:('HTTP '+res.status);
+      lastErr=new Error(errMsg+' (HTTP '+res.status+')');
+      if((res.status===403||res.status===404||res.status===400) && ei<endpoints.length-1) continue;
+      throw lastErr;
     }
-  }catch(err){
-    var netErr=err&&err.message?err.message:'Unknown error';
-    state.result='STATUS: UNKNOWN\nCONDITION: Network error — '+netErr+'\nOBSERVATIONS:\n- Could not reach the analysis server\n- Check your internet connection\n- CORS may be blocking the request in this browser\nRECOMMENDATIONS:\n- Ensure you have an active internet connection\n- Try a different browser (Chrome recommended)\n- Consult your local MOFA extension officer\nURGENCY: LOW';
+
+    var data=await res.json();
+    var parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)?data.candidates[0].content.parts:[];
+    var text=parts.filter(function(p){return p&&p.text&&!p.thought;}).map(function(p){return p.text;}).join('\n').trim();
+    if(!text) text=parts.map(function(p){return p&&p.text?p.text:'';}).join('\n').trim();
+    if(text) return text;
+    throw new Error('Empty response returned from AI vision model.');
   }
-  state.scanning=false;render();
+  throw lastErr||new Error('Unable to reach AI vision service.');
+}
+
+async function analyzeImage(b64, dataUrl, keepCamera){
+  if(state.scanning) return;
+  if(!keepCamera){
+    stopCam();
+    state.camOn=false;
+    state.capturedImg=dataUrl;
+  }
+  state.lastB64=b64;
+  state.scanning=true;
+  state.scanStartTime=new Date();
+  if(!keepCamera) state.result=null;
+  render();
+
+  try{
+    var rawText=await callCropVisionApi(b64, buildCropPrompt());
+    state.result=parseResult(rawText);
+    state.lastScanTime=new Date();
+    state.lastScanDuration=Math.max(0.1, (state.lastScanTime.getTime()-state.scanStartTime.getTime())/1000).toFixed(1);
+    state.scanCount++;
+  }catch(err){
+    var msg=(err&&err.message)?err.message:'Unknown error';
+    state.lastScanTime=new Date();
+    state.lastScanDuration=Math.max(0.1, (state.lastScanTime.getTime()-state.scanStartTime.getTime())/1000).toFixed(1);
+    state.result={
+      crop_name:'Scan Error',
+      verdict:'UNKNOWN',
+      status:'CONNECTION ERROR',
+      good_score:0,
+      good_summary:'Unable to score crop health right now.',
+      bad_score:0,
+      bad_summary:'Analysis could not be completed.',
+      realtime_condition:'Could not complete scan: '+msg,
+      growth_stage:'Unavailable',
+      cropping_readiness:'NOT APPLICABLE',
+      when_to_start_cropping:'Retry scanning with a clear, well-lit crop image once connected.',
+      harvest_signs:'Ensure an active internet connection and valid API key.',
+      preservation_method:'Keep harvested produce cool, dry, and shaded until inspected.',
+      shelf_life:'N/A',
+      urgency:'LOW',
+      observations:['Request error: '+msg,'Verify internet connection and API key status','Ensure the image is clear and focused on the crop'],
+      recommendations:['Tap "Retry Scan (≤30s)" below to try again immediately','Check your API key configuration above if authentication failed','Consult your local MOFA extension officer for urgent field issues']
+    };
+  }
+  state.scanning=false;
+  state.scanStartTime=null;
+  render();
+
+  if(state.liveMode && state.camOn){
+    clearLiveTimer();
+    liveTimer=setTimeout(function(){
+      if(state.liveMode && state.camOn && !state.scanning){
+        runLiveFrame();
+      }
+    }, 6000);
+  }
+}
+
+window._retryLastScan=function(){
+  if(state.lastB64 && state.capturedImg && !state.scanning){
+    analyzeImage(state.lastB64, state.capturedImg, false);
+  }
 };
+
+function runLiveFrame(){
+  if(!state.camOn||!videoEl.videoWidth) return;
+  var snap=captureSourceToJpeg(videoEl, videoEl.videoWidth, videoEl.videoHeight);
+  analyzeImage(snap.b64, snap.dataUrl, true);
+}
+
+window._capture=async function(){
+  if(!videoEl.videoWidth){
+    alert('Camera is still warming up. Please wait a second and tap Scan again.');
+    return;
+  }
+  var snap=captureSourceToJpeg(videoEl, videoEl.videoWidth, videoEl.videoHeight);
+  await analyzeImage(snap.b64, snap.dataUrl, false);
+};
+
+window._toggleLiveMode=function(){
+  if(!state.camOn) return;
+  state.liveMode=!state.liveMode;
+  clearLiveTimer();
+  render();
+  if(state.liveMode){
+    runLiveFrame();
+  }
+};
+
+window._triggerUpload=function(){
+  var inp=document.getElementById('crop-file-input');
+  if(inp){inp.value='';inp.click();}
+};
+
+window._onFileUpload=function(inp){
+  if(!inp||!inp.files||!inp.files[0]) return;
+  var file=inp.files[0];
+  var reader=new FileReader();
+  reader.onload=function(ev){
+    var img=new Image();
+    img.onload=function(){
+      var snap=captureSourceToJpeg(img, img.naturalWidth||img.width, img.naturalHeight||img.height);
+      analyzeImage(snap.b64, snap.dataUrl, false);
+    };
+    img.onerror=function(){alert('Could not read that image file. Please try another photo.');};
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window._toggleKeyEdit=function(){
+  state.editingKey=!state.editingKey;
+  render();
+};
+
 window._setApiKey=function(){
   var inp=document.getElementById('api-key-input');
   if(!inp||!inp.value.trim()){alert('Please enter your API key.');return;}
   var key=inp.value.trim();
-  if(!key.startsWith('sk-ant-')){alert('That doesn\'t look like a valid Anthropic API key (should start with sk-ant-)');return;}
-  window.ANTHROPIC_API_KEY=key;
+  if(!key.startsWith('AQ.')&&!key.startsWith('AIza')&&!key.startsWith('sk-ant-')){
+    alert('Please enter a valid Google Vertex AI (AQ....), Gemini (AIza...), or Anthropic (sk-ant-...) API key.');
+    return;
+  }
+  window.AGRIC_API_KEY=key;
+  state.editingKey=false;
   try{sessionStorage.setItem('agric_api_key',key);}catch(e){}
   render();
 };
-// Restore key from session on load
-try{var _sk=sessionStorage.getItem('agric_api_key');if(_sk)window.ANTHROPIC_API_KEY=_sk;}catch(e){}
+
+window._resetApiKey=function(){
+  window.AGRIC_API_KEY=DEFAULT_SCANNER_API_KEY;
+  state.editingKey=false;
+  try{sessionStorage.removeItem('agric_api_key');}catch(e){}
+  render();
+};
+
 window._install=async function(){
   if(state.installEvt){await state.installEvt.prompt();state.installEvt=null;state.installBanner=false;render();}
 };
 window._closeInstall=function(){state.installBanner=false;render();};
 
 // ── PARSE AI RESULT ──────────────────────────────────────────────
+function clampPct(v){
+  var n=parseInt(v,10);
+  if(isNaN(n)) return 0;
+  return Math.max(0,Math.min(100,n));
+}
 function parseResult(txt){
   if(!txt)return null;
-  var lines=txt.split('\n');
-  function get(k){var l=lines.find(function(x){return x.startsWith(k+':');});return l?l.replace(k+':','').trim():'';}
+  if(typeof txt==='object') return txt;
+  var cleaned=txt.trim();
+  // Strip markdown JSON fences if present
+  cleaned=cleaned.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/i,'').trim();
+  var jsonStart=cleaned.indexOf('{');
+  var jsonEnd=cleaned.lastIndexOf('}');
+  if(jsonStart!==-1 && jsonEnd>jsonStart){
+    try{
+      var obj=JSON.parse(cleaned.slice(jsonStart,jsonEnd+1));
+      var gScore=clampPct(obj.good_score);
+      var bScore=clampPct(obj.bad_score);
+      return {
+        crop_name: obj.crop_name || 'Scanned Crop',
+        verdict: (obj.verdict || 'UNKNOWN').toUpperCase(),
+        status: (obj.status || 'UNKNOWN').toUpperCase(),
+        good_score: gScore,
+        good_summary: obj.good_summary || '',
+        bad_score: bScore,
+        bad_summary: obj.bad_summary || '',
+        realtime_condition: obj.realtime_condition || obj.condition || '',
+        growth_stage: obj.growth_stage || '',
+        cropping_readiness: (obj.cropping_readiness || '').toUpperCase(),
+        when_to_start_cropping: obj.when_to_start_cropping || '',
+        harvest_signs: obj.harvest_signs || '',
+        preservation_method: obj.preservation_method || '',
+        shelf_life: obj.shelf_life || '',
+        urgency: (obj.urgency || 'LOW').toUpperCase(),
+        observations: Array.isArray(obj.observations)?obj.observations:[],
+        recommendations: Array.isArray(obj.recommendations)?obj.recommendations:[]
+      };
+    }catch(e){}
+  }
+  // Fallback plain-text parser
+  var lines=cleaned.split('\n');
+  function get(k){var l=lines.find(function(x){return x.toUpperCase().startsWith(k+':');});return l?l.slice(k.length+1).trim():'';}
   function getList(k){
-    var i=lines.findIndex(function(x){return x.startsWith(k+':');});
+    var i=lines.findIndex(function(x){return x.toUpperCase().startsWith(k+':');});
     if(i===-1)return[];
     var out=[];
     for(var j=i+1;j<lines.length;j++){
-      if(lines[j].startsWith('-'))out.push(lines[j].replace('-','').trim());
-      else if(lines[j].trim()&&!lines[j].startsWith('-'))break;
+      if(lines[j].trim().startsWith('-'))out.push(lines[j].replace(/^\s*-\s*/,'').trim());
+      else if(lines[j].trim())break;
     }
     return out;
   }
-  return{status:get('STATUS'),condition:get('CONDITION'),observations:getList('OBSERVATIONS'),recommendations:getList('RECOMMENDATIONS'),urgency:get('URGENCY')};
+  var st=(get('STATUS')||'UNKNOWN').toUpperCase();
+  var isGood=st==='HEALTHY';
+  return {
+    crop_name:get('CROP')||'Scanned Crop',
+    verdict:isGood?'GOOD':(st==='UNKNOWN'?'UNKNOWN':'BAD'),
+    status:st,
+    good_score:isGood?85:(st==='UNKNOWN'?0:30),
+    good_summary:isGood?'Crop shows healthy appearance.':'Limited healthy tissue observed.',
+    bad_score:isGood?15:(st==='UNKNOWN'?0:70),
+    bad_summary:isGood?'Minimal signs of damage.':'Visible stress or damage detected.',
+    realtime_condition:get('CONDITION')||cleaned.slice(0,220),
+    growth_stage:'',
+    cropping_readiness:'',
+    when_to_start_cropping:get('CROPPING')||'Inspect crop maturity and Ghana seasonal calendar before harvesting.',
+    harvest_signs:'',
+    preservation_method:get('PRESERVATION')||'Sort out damaged produce, dry to safe moisture, and store in a cool, shaded, ventilated place.',
+    shelf_life:'',
+    urgency:(get('URGENCY')||'LOW').toUpperCase(),
+    observations:getList('OBSERVATIONS'),
+    recommendations:getList('RECOMMENDATIONS')
+  };
 }
 function statusCls(s){
-  if(!s)return'';var u=s.toUpperCase();
-  if(u==='HEALTHY')return'rs-good';
-  if(u==='UNKNOWN')return'rs-warn';
+  if(!s)return'rs-warn';var u=s.toUpperCase();
+  if(u==='GOOD'||u==='HEALTHY'||u==='READY NOW')return'rs-good';
+  if(u==='FAIR'||u==='UNKNOWN'||u==='EARLY STRESS'||u==='WAIT'||u==='PLANTING WINDOW')return'rs-warn';
   return'rs-bad';
 }
-function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
 // ── SCHEDULER EVENTS ──────────────────────────────────────────────
 function getEvents(){
@@ -774,71 +1136,160 @@ function renderDetail(){
 }
 
 function renderScanner(){
+  var r=state.result?parseResult(state.result):null;
   var videoHtml='';
   if(state.camOn){
+    var liveHud='';
+    if(state.liveMode){
+      var hudStatus=state.scanning
+        ? '<span class="live-hud-tag"><span class="live-dot" style="background:#f0a500"></span> LIVE · Scanning frame...</span>'
+        : '<span class="live-hud-tag"><span class="live-dot" style="background:#2ecc71"></span> LIVE · Real-Time Active</span>';
+      var hudScore=(r&&r.verdict!=='UNKNOWN')
+        ? '<span class="live-hud-tag">'+esc(r.verdict)+' · '+r.good_score+'% Good / '+r.bad_score+'% Bad</span>'
+        : '';
+      liveHud='<div class="live-hud">'+hudStatus+hudScore+'</div>';
+    }
     videoHtml='<div id="video-wrap" style="position:relative;width:100%;min-height:280px;">'+
+      liveHud+
       '<div class="scan-overlay"><div class="scan-frame"><div class="sf-tl"></div><div class="sf-tr"></div><div class="sf-bl"></div><div class="sf-br"></div><div class="scan-line"></div></div></div>'+
     '</div>';
   }else if(state.capturedImg){
     videoHtml='<img src="'+state.capturedImg+'" style="width:100%;max-height:360px;object-fit:contain;background:#0a1a12;display:block;" alt="Captured crop"/>';
   }else{
-    videoHtml='<div class="scan-placeholder"><div class="sp-emoji">📷</div><div class="sp-text">Tap "Start Camera" to scan your crop for health issues using AI</div></div>';
+    videoHtml='<div class="scan-placeholder"><div class="sp-emoji">📷</div><div class="sp-text">Tap <strong>Start Camera</strong> for live scanning or <strong>Upload / Take Photo</strong> to analyze any crop image in real time.</div></div>';
   }
+
   var btnsHtml='';
   if(!state.camOn&&!state.scanning){
-    btnsHtml='<button class="btn btn-green" onclick="_startCam()">📷 Start Camera</button>';
-    if(state.capturedImg) btnsHtml+='<button class="btn btn-out" onclick="_startCam()">🔄 Scan Again</button>';
+    btnsHtml='<button class="btn btn-green" onclick="_startCam()">📷 Start Camera</button>'+
+      '<button class="btn btn-amber" onclick="_triggerUpload()">🖼️ Upload / Take Photo</button>';
   }else if(state.camOn){
-    btnsHtml='<button class="btn btn-amber" onclick="_capture()">🔍 Scan and Analyze</button><button class="btn btn-out" onclick="_stopCam()">Stop</button>';
+    btnsHtml='<button class="btn btn-amber" onclick="_capture()"'+(state.scanning?' disabled':'')+'>🔍 Scan Now</button>'+
+      '<button class="btn btn-live'+(state.liveMode?' active':'')+'" onclick="_toggleLiveMode()">'+(state.liveMode?'⏹ Stop Live Scan':'⚡ Live Real-Time')+'</button>'+
+      '<button class="btn btn-out" onclick="_stopCam()">Stop</button>';
+  }else if(state.scanning){
+    btnsHtml='<button class="btn btn-green" disabled>🔬 Analyzing Crop...</button>';
   }
+
   var resultHtml='';
-  if(state.scanning){
-    resultHtml='<div class="analyzing-card"><div class="analyzing-emoji">🔬</div><div style="color:var(--soft);margin-bottom:8px">AI is analyzing your crop image...</div><div style="font-size:.83rem;color:var(--soft)">Checking for diseases, pests, and nutrient deficiencies</div></div>';
-  }else if(state.result){
-    var r=parseResult(state.result);
-    if(r){
-      resultHtml='<div class="result-card">'+
-        '<div class="result-hd">'+
-          '<span class="r-status '+statusCls(r.status)+'">'+esc(r.status)+'</span>'+
-          (r.urgency?'<span class="r-status '+(r.urgency==='HIGH'?'rs-bad':r.urgency==='MEDIUM'?'rs-warn':'rs-good')+'">⚡ '+esc(r.urgency)+' URGENCY</span>':'')+
+  if(state.scanning && !r){
+    resultHtml='<div class="analyzing-card">'+
+      '<div class="analyzing-emoji">🔬</div>'+
+      '<div style="color:var(--gd);font-weight:700;margin-bottom:4px">Fetching real-time crop analysis from AI...</div>'+
+      '<div style="font-size:.82rem;color:var(--gm);font-weight:700;margin-bottom:12px">⏱ Waiting time: '+SCAN_MAX_WAIT_SECONDS+' secs or less</div>'+
+      '<div style="max-width:340px;margin:0 auto 10px;">'+
+        '<div class="score-track" style="height:8px;margin-bottom:6px"><div id="scan-timer-bar" class="score-fill good" style="width:6%"></div></div>'+
+        '<div id="scan-timer-text" style="font-size:.76rem;color:var(--soft)">Elapsed: 0s · Max wait: '+SCAN_MAX_WAIT_SECONDS+'s ('+SCAN_MAX_WAIT_SECONDS+'s remaining)</div>'+
+      '</div>'+
+      '<div style="font-size:.8rem;color:var(--soft)">Evaluating crop health (Good vs. Bad), damage severity, harvest timing, and preservation steps</div>'+
+    '</div>';
+  }else if(r){
+    var verdictEmoji=r.verdict==='GOOD'?'✅':(r.verdict==='FAIR'?'⚠️':(r.verdict==='BAD'?'🚨':'🔎'));
+    var verdictLabel=r.verdict==='GOOD'?'GOOD CROP':(r.verdict==='FAIR'?'FAIR / NEEDS CARE':(r.verdict==='BAD'?'BAD / DAMAGED':r.verdict));
+    var scanTimeStr=state.lastScanTime?state.lastScanTime.toLocaleTimeString('en-GH',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+    var ageSecs=state.lastScanTime?Math.max(0,Math.floor((state.now.getTime()-state.lastScanTime.getTime())/1000)):0;
+    var ageStr=ageSecs<5?'just now':(ageSecs<60?(ageSecs+'s ago'):(Math.floor(ageSecs/60)+'m '+(ageSecs%60)+'s ago'));
+    var durTxt=state.lastScanDuration?('Completed in <strong>'+esc(state.lastScanDuration)+'s</strong> · '):'';
+
+    resultHtml='<div class="result-card">'+
+      '<div class="r-crop-bar">'+
+        '<div>'+
+          '<div class="r-crop-name">🌿 '+esc(r.crop_name)+'</div>'+
+          '<div class="r-crop-sub">'+(r.growth_stage?'Stage: <strong>'+esc(r.growth_stage)+'</strong> · ':'')+durTxt+'Scanned at '+esc(scanTimeStr)+' · Updated <span id="scan-age">'+esc(ageStr)+'</span></div>'+
         '</div>'+
-        (r.condition?'<div class="r-condition">'+esc(r.condition)+'</div>':'')+
-        (r.observations&&r.observations.length?'<div class="r-section-lbl">Observations</div>'+r.observations.map(function(o){return '<div class="r-item"><span style="color:var(--gl);flex-shrink:0">●</span> '+esc(o)+'</div>';}).join(''):'')+
-        (r.recommendations&&r.recommendations.length?'<div class="r-rec-box"><div class="r-section-lbl" style="color:var(--gm)">💊 Recommendations</div>'+r.recommendations.map(function(rc,i){return '<div class="r-item"><span style="color:var(--amber);font-weight:700;flex-shrink:0">'+(i+1)+'.</span> '+esc(rc)+'</div>';}).join('')+'</div>':'')+
-      '</div>';
-    }
+        '<span class="live-pill'+(state.scanning?' busy':'')+'"><span class="live-dot"></span>'+(state.scanning?'Updating Live...':(state.liveMode?'Live Real-Time':'Real-Time Report'))+'</span>'+
+      '</div>'+
+
+      '<div class="result-hd">'+
+        '<span class="r-status '+statusCls(r.verdict)+'">'+verdictEmoji+' '+esc(verdictLabel)+'</span>'+
+        (r.status&&r.status!==r.verdict?'<span class="r-status '+statusCls(r.status)+'">'+esc(r.status)+'</span>':'')+
+        (r.urgency?'<span class="r-status '+(r.urgency==='HIGH'?'rs-bad':r.urgency==='MEDIUM'?'rs-warn':'rs-good')+'">⚡ '+esc(r.urgency)+' URGENCY</span>':'')+
+      '</div>'+
+
+      (r.status==='CONNECTION ERROR'&&state.lastB64
+        ? '<div style="margin-bottom:14px"><button class="btn btn-green" style="width:auto;padding:10px 18px;font-size:.84rem" onclick="_retryLastScan()">🔄 Retry Scan (≤'+SCAN_MAX_WAIT_SECONDS+'s)</button></div>'
+        : '')+
+
+      '<div class="score-grid">'+
+        '<div class="score-box">'+
+          '<div class="score-top"><span class="score-lbl">💚 How Good (Health Score)</span><span class="score-val good">'+r.good_score+'%</span></div>'+
+          '<div class="score-track"><div class="score-fill good" style="width:'+r.good_score+'%"></div></div>'+
+          '<div class="score-desc">'+esc(r.good_summary||'Overall healthy vigor and marketable quality.')+'</div>'+
+        '</div>'+
+        '<div class="score-box">'+
+          '<div class="score-top"><span class="score-lbl">🔻 How Bad (Damage / Risk)</span><span class="score-val '+(r.bad_score>=50?'bad':(r.bad_score>=25?'warn':'good'))+'">'+r.bad_score+'%</span></div>'+
+          '<div class="score-track"><div class="score-fill bad" style="width:'+r.bad_score+'%"></div></div>'+
+          '<div class="score-desc">'+esc(r.bad_summary||'Severity of disease, pest, stress, or spoilage.')+'</div>'+
+        '</div>'+
+      '</div>'+
+
+      (r.realtime_condition
+        ? '<div style="margin-bottom:14px"><div class="r-section-lbl">📡 Real-Time Condition</div><div class="r-condition" style="margin-bottom:0;font-weight:400;line-height:1.6">'+esc(r.realtime_condition)+'</div></div>'
+        : '')+
+
+      '<div class="r-cards-grid">'+
+        '<div class="r-detail-card harvest">'+
+          '<div class="r-detail-title">🌾 When to Start Cropping / Harvest</div>'+
+          (r.cropping_readiness?'<span class="r-status '+statusCls(r.cropping_readiness)+'" style="font-size:.7rem;padding:3px 10px;display:inline-block;margin-bottom:8px">'+esc(r.cropping_readiness)+'</span>':'')+
+          '<div class="r-detail-main">'+esc(r.when_to_start_cropping||'Follow Ghana seasonal maturity checks before harvesting.')+'</div>'+
+          (r.harvest_signs?'<div class="r-detail-text"><strong>Signs to check:</strong> '+esc(r.harvest_signs)+'</div>':'')+
+        '</div>'+
+        '<div class="r-detail-card preserve">'+
+          '<div class="r-detail-title">🧊 Preservation &amp; Storage</div>'+
+          '<div class="r-detail-main">'+esc(r.preservation_method||'Sort damaged produce, dry properly, and store in cool shaded ventilation.')+'</div>'+
+          (r.shelf_life?'<span class="r-meta-chip">⏳ Shelf Life: '+esc(r.shelf_life)+'</span>':'')+
+        '</div>'+
+      '</div>'+
+
+      (r.observations&&r.observations.length
+        ? '<div style="margin-top:14px"><div class="r-section-lbl">🔍 Visual Observations</div>'+r.observations.map(function(o){return '<div class="r-item"><span style="color:var(--gl);flex-shrink:0">●</span> '+esc(o)+'</div>';}).join('')+'</div>'
+        : '')+
+      (r.recommendations&&r.recommendations.length
+        ? '<div class="r-rec-box"><div class="r-section-lbl" style="color:var(--gm)">💊 Actionable Recommendations</div>'+r.recommendations.map(function(rc,i){return '<div class="r-item"><span style="color:var(--amber);font-weight:700;flex-shrink:0">'+(i+1)+'.</span> '+esc(rc)+'</div>';}).join('')+'</div>'
+        : '')+
+    '</div>';
   }
-  var apiKeySet=!!(window.ANTHROPIC_API_KEY);
-  var apiKeyHtml='<div style="background:rgba(255,255,255,.97);border-radius:16px;padding:18px 20px;margin-bottom:18px;border:1.5px solid '+(apiKeySet?'rgba(61,158,110,.4)':'rgba(240,165,0,.5)')+';box-shadow:0 2px 12px rgba(0,0,0,.06);">'+
-    '<div style="font-family:\'Playfair Display\',serif;font-size:.95rem;color:var(--gd);margin-bottom:4px;font-weight:700;">'+(apiKeySet?'✅ API Key Configured':'🔑 Anthropic API Key Required')+'</div>'+
-    (apiKeySet
-      ? '<div style="font-size:.8rem;color:var(--soft)">Key is set. The scanner is ready to analyze your crops with AI.</div>'
-      : '<div style="font-size:.8rem;color:var(--soft);margin-bottom:10px">To use the AI scanner, enter your Anthropic API key. Get one free at <strong>console.anthropic.com</strong></div>'+
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
-        '<input id="api-key-input" type="password" placeholder="sk-ant-api03-..." style="flex:1;min-width:200px;padding:9px 13px;border-radius:10px;border:1.5px solid rgba(61,158,110,.35);font-family:Lato,sans-serif;font-size:.85rem;outline:none;background:#f9fdf9;color:var(--text)"/>'+
-        '<button onclick="_setApiKey()" style="padding:9px 18px;background:linear-gradient(135deg,var(--gl),var(--gm));color:#fff;border:none;border-radius:10px;font-family:Lato,sans-serif;font-size:.85rem;font-weight:700;cursor:pointer;">Save Key</button>'+
+
+  var curKey=(window.AGRIC_API_KEY||'').trim();
+  var apiKeySet=!!curKey;
+  var providerName=curKey.startsWith('AQ.')?'Google Gemini Vision':(curKey.startsWith('AIza')?'Google Gemini API':(curKey.startsWith('sk-ant-')?'Anthropic Claude Vision':'AI Vision API'));
+  var apiKeyHtml='<div style="background:rgba(255,255,255,.97);border-radius:16px;padding:16px 20px;margin-bottom:18px;border:1.5px solid '+(apiKeySet?'rgba(61,158,110,.4)':'rgba(240,165,0,.5)')+';box-shadow:0 2px 12px rgba(0,0,0,.06);">'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">'+
+      '<div>'+
+        '<div style="font-family:\'Playfair Display\',serif;font-size:.95rem;color:var(--gd);font-weight:700;">'+(apiKeySet?'✅ AI Scanner Connected · '+providerName:'🔑 API Key Required')+'</div>'+
+        '<div style="font-size:.79rem;color:var(--soft);margin-top:2px">'+(apiKeySet?'⏱ Waiting time: <strong>'+SCAN_MAX_WAIT_SECONDS+' secs or less</strong> · Real-time crop scoring, cropping timing, and preservation advice.':'Enter your Google Vertex AI (AQ....) or Gemini API key to enable scanning.')+'</div>'+
+      '</div>'+
+      (apiKeySet?'<button onclick="_toggleKeyEdit()" style="padding:6px 12px;border-radius:999px;border:1px solid rgba(61,158,110,.35);background:#f4fbf7;color:var(--gm);font-size:.75rem;font-weight:700;cursor:pointer;">'+(state.editingKey?'Close':'Change Key')+'</button>':'')+
+    '</div>'+
+    ((!apiKeySet||state.editingKey)
+      ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">'+
+          '<input id="api-key-input" type="password" placeholder="AQ.... or AIza..." style="flex:1;min-width:200px;padding:9px 13px;border-radius:10px;border:1.5px solid rgba(61,158,110,.35);font-family:Lato,sans-serif;font-size:.85rem;outline:none;background:#f9fdf9;color:var(--text)"/>'+
+          '<button onclick="_setApiKey()" style="padding:9px 16px;background:linear-gradient(135deg,var(--gl),var(--gm));color:#fff;border:none;border-radius:10px;font-family:Lato,sans-serif;font-size:.84rem;font-weight:700;cursor:pointer;">Save Key</button>'+
+          '<button onclick="_resetApiKey()" style="padding:9px 14px;background:#fff;color:var(--soft);border:1px solid #ddd;border-radius:10px;font-family:Lato,sans-serif;font-size:.82rem;font-weight:700;cursor:pointer;">Use Default</button>'+
         '</div>'
-    )+
+      : '')+
   '</div>';
+
   return '<div class="hero" style="padding:44px 20px 56px">'+
     '<div class="hero-arc"></div>'+
     '<span class="hero-leaf" style="font-size:4rem">🔬</span>'+
     '<span class="hero-leaf" style="font-size:2rem">🌿</span>'+
     '<div class="hero-inner">'+
-      '<div class="hero-badge">🤖 AI-Powered · Claude Vision</div>'+
+      '<div class="hero-badge">🤖 AI-Powered · Results in '+SCAN_MAX_WAIT_SECONDS+' secs or less</div>'+
       '<h1 class="fadeUp">Crop Health <span>Scanner</span></h1>'+
-      '<p class="fadeUp d1">Point your camera at a crop leaf, stem, or pod to get instant AI diagnosis and treatment advice.</p>'+
+      '<p class="fadeUp d1">Scan with your camera or upload a crop photo to get real-time Good/Bad ratings, severity scores, when to start cropping, and preservation advice in '+SCAN_MAX_WAIT_SECONDS+' secs or less.</p>'+
     '</div>'+
   '</div>'+
   '<div class="scanner-section" style="padding-top:32px">'+
+    '<input id="crop-file-input" type="file" accept="image/*" capture="environment" style="display:none" onchange="_onFileUpload(this)"/>'+
     apiKeyHtml+
     '<div class="scan-box">'+
       '<div class="scan-video-wrap" style="background:#0a1a12;min-height:280px;display:flex;align-items:center;justify-content:center;">'+videoHtml+'</div>'+
-      '<div class="scan-controls"><div class="scan-btns">'+btnsHtml+'</div><div class="scan-tip">Best results: good lighting · focus on affected area · hold steady</div></div>'+
+      '<div class="scan-controls"><div class="scan-btns">'+btnsHtml+'</div><div class="scan-tip">⏱ Waiting time: <strong>'+SCAN_MAX_WAIT_SECONDS+' secs or less</strong> · Clear daylight · Fill the frame with the crop · Use ⚡ Live Real-Time for continuous updates</div></div>'+
     '</div>'+
     resultHtml+
     (state.result ? adUnit(AD_SLOTS.infeed) : '')+
-    '<div class="pwa-note">💡 Tip: Use Chrome on Android or Safari on iOS for best camera performance</div>'+
+    '<div class="pwa-note">💡 Tip: Works with live camera capture or gallery photo upload on Chrome (Android) and Safari (iOS)</div>'+
   '</div>';
 }
 
@@ -1005,7 +1456,7 @@ function renderSupport(){
     '<div style="margin-top:40px;padding:24px;background:rgba(255,255,255,.7);border-radius:18px;text-align:center;border:1px solid rgba(212,175,55,.15)">'+
       '<div style="font-size:1.5rem;margin-bottom:8px">🌿</div>'+
       '<div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:var(--gd);margin-bottom:6px">AgricEntrepreneuring</div>'+
-      '<div style="font-size:.78rem;color:var(--soft);line-height:1.7">Built with ❤️ for Ghanaian farmers · Free forever<br/>Powered by Claude AI · Data from MOFA Ghana & CSIR</div>'+
+      '<div style="font-size:.78rem;color:var(--soft);line-height:1.7">Built with ❤️ for Ghanaian farmers · Free forever<br/>Powered by Gemini AI · Data from MOFA Ghana & CSIR</div>'+
       '<div style="margin-top:14px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">'+
         '<a href="privacy.html" style="font-size:.76rem;color:var(--gl);text-decoration:none;font-weight:700">Privacy Policy</a>'+
         '<span style="color:#ccc">·</span>'+
